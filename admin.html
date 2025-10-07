@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Admin — Messaro</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="site-body">
+  <header class="site-header container">
+    <div class="brand">
+      <div class="logo">M</div>
+      <div>
+        <h1 class="brand-title">Messaro</h1>
+        <div class="brand-slogan">Find Perfect Mess Every Time</div>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Main nav">
+      <a href="index.html">Home</a>
+      <a href="request-mess.html">Request</a>
+      <a href="owner.html">Owner</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+    <button id="nav-toggle" class="nav-toggle">☰</button>
+  </header>
+
+  <main class="container" style="padding-top:18px;">
+    <h2 class="kicker">Admin</h2>
+
+    <div id="admin-login" class="card" style="max-width:520px;">
+      <h3>Admin login</h3>
+      <div class="form-row">
+        <label for="admin-email">Email</label>
+        <input id="admin-email" class="input" placeholder="admin@example.com">
+      </div>
+      <div class="form-row">
+        <label for="admin-secret">Secret</label>
+        <input id="admin-secret" class="input" placeholder="Secret token">
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn" id="admin-login-btn">Login</button>
+        <div id="admin-msg" class="small muted" style="margin-left:auto;"></div>
+      </div>
+    </div>
+
+    <div id="admin-area" style="display:none;">
+      <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;">
+        <div style="flex:1; min-width:280px;">
+          <h4>Pending Menus (submitted by owners)</h4>
+          <div id="pending-menus" class="card" style="padding:12px;"></div>
+
+          <h4 style="margin-top:14px;">Menu Requests (from visitors)</h4>
+          <div id="menu-requests" class="card" style="padding:12px;"></div>
+        </div>
+
+        <div style="flex:1; min-width:240px;">
+          <h4>Actions</h4>
+          <div class="card" style="padding:12px;">
+            <button class="btn" id="download-csv">Download CSV</button>
+            <button class="btn secondary" id="refresh-pending">Refresh</button>
+            <div id="admin-actions-msg" class="small muted" style="margin-top:8px;"></div>
+          </div>
+
+          <h4 style="margin-top:14px;">Activity log</h4>
+          <div id="admin-log" class="card small" style="padding:12px;max-height:220px;overflow:auto;"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer container">
+    <div class="small">Admin • Messaro</div>
+  </footer>
+
+  <script src="script.js"></script>
+  <script>
+    // admin page updated for menu requests
+    document.addEventListener('DOMContentLoaded', function(){
+      const loginBtn = document.getElementById('admin-login-btn');
+      const adminMsg = document.getElementById('admin-msg');
+      const pendingContainer = document.getElementById('pending-menus');
+      const requestsContainer = document.getElementById('menu-requests');
+      const adminLog = document.getElementById('admin-log');
+      const actionsMsg = document.getElementById('admin-actions-msg');
+
+      loginBtn.addEventListener('click', async function(){
+        const email = document.getElementById('admin-email').value.trim();
+        const secret = document.getElementById('admin-secret').value.trim();
+        if(!email || !secret){ adminMsg.textContent = 'Enter credentials.'; return; }
+        adminMsg.textContent = 'Checking…';
+        // If no server endpoint, allow local demo admin using the hard-coded credentials
+        if(!SHEETS_ENDPOINT){
+          // the credentials are embedded in script.js (demo mode)
+          const demoOk = checkDemoAdminCredentials(email, secret);
+          if(demoOk){ sessionStorage.setItem('mm_admin', JSON.stringify({email})); showAdminArea(); adminMsg.textContent = 'Logged in (demo).'; } 
+          else { adminMsg.textContent = 'Login failed.'; }
+          return;
+        }
+        // otherwise, call server auth
+        const r = await authLogin(email, secret);
+        if(r && r.ok){ sessionStorage.setItem('mm_admin', JSON.stringify(r)); showAdminArea(); adminMsg.textContent = 'Logged in.'; } else { adminMsg.textContent = 'Login failed.'; }
+      });
+
+      function showAdminArea(){
+        document.getElementById('admin-login').style.display='none';
+        document.getElementById('admin-area').style.display='block';
+        loadPendingMenus();
+        loadMenuRequests();
+      }
+
+      function loadPendingMenus(){
+        const menus = JSON.parse(localStorage.getItem('fm_menus_v1')||'[]').filter(m => (m.status||'pending') === 'pending');
+        pendingContainer.innerHTML = '';
+        if(!menus.length) { pendingContainer.innerHTML = '<div class="small muted">No pending menus.</div>'; return; }
+        menus.forEach(m=>{
+          const r = document.createElement('div'); r.style.marginBottom='10px'; r.style.padding='8px'; r.style.borderRadius='8px'; r.style.background='rgba(255,255,255,0.01)';
+          r.innerHTML = `<strong>${m.messName}</strong><div class="small muted">${m.date} • ${m.mealType}</div><div class="small" style="margin-top:6px;">${m.items}</div>
+                         <div style="margin-top:8px;display:flex;gap:8px;">
+                           <button class="btn approve">Approve</button>
+                           <button class="btn secondary reject">Reject</button>
+                         </div>`;
+          r.querySelector('.approve').addEventListener('click', ()=> reviewMenuLocal(m.id || m.ts, 'approved'));
+          r.querySelector('.reject').addEventListener('click', ()=> reviewMenuLocal(m.id || m.ts, 'rejected'));
+          pendingContainer.appendChild(r);
+        });
+      }
+
+      function loadMenuRequests(){
+        const list = JSON.parse(localStorage.getItem('fm_menu_requests_v1')||'[]');
+        requestsContainer.innerHTML = '';
+        if(!list.length){ requestsContainer.innerHTML = '<div class="small muted">No menu requests.</div>'; return; }
+        list.slice().reverse().forEach((req, idx) => {
+          const r = document.createElement('div'); r.style.marginBottom='10px'; r.style.padding='8px'; r.style.borderRadius='8px'; r.style.background='rgba(255,255,255,0.01)';
+          r.innerHTML = `<strong>${req.messName}</strong><div class="small muted">${req.date || '(date not set)'} • ${req.mealType}</div><div class="small" style="margin-top:6px;">${req.items}</div>
+                         <div style="margin-top:8px;display:flex;gap:8px;">
+                           <button class="btn approve-req">Approve</button>
+                           <button class="btn secondary reject-req">Reject</button>
+                         </div>`;
+          r.querySelector('.approve-req').addEventListener('click', ()=> approveMenuRequest(idx));
+          r.querySelector('.reject-req').addEventListener('click', ()=> rejectMenuRequest(idx));
+          requestsContainer.appendChild(r);
+        });
+      }
+
+      function approveMenuRequest(index){
+        const key = 'fm_menu_requests_v1';
+        const list = JSON.parse(localStorage.getItem(key)||'[]');
+        if(!list[index]) return;
+        const req = list.splice(index,1)[0]; // remove from requests
+        localStorage.setItem(key, JSON.stringify(list));
+        // create menu entry in fm_menus_v1 with status 'pending' (admin approved request -> pending owner acceptance OR directly approved)
+        const menusKey = 'fm_menus_v1';
+        const menus = JSON.parse(localStorage.getItem(menusKey)||'[]');
+        const entry = { id: 'mreq_'+Date.now(), messName: req.messName, date: req.date || new Date().toISOString().slice(0,10), mealType: req.mealType, items: req.items, status: 'pending', ts: new Date().toISOString() };
+        menus.push(entry);
+        localStorage.setItem(menusKey, JSON.stringify(menus));
+        adminLog.innerHTML = `<div>${new Date().toLocaleString()} — Menu request approved — ${req.messName}</div>` + adminLog.innerHTML;
+        loadMenuRequests(); loadPendingMenus();
+        actionsMsg.textContent = 'Request approved and queued as menu.';
+      }
+
+      function rejectMenuRequest(index){
+        const key = 'fm_menu_requests_v1';
+        const list = JSON.parse(localStorage.getItem(key)||'[]');
+        if(!list[index]) return;
+        const req = list.splice(index,1)[0];
+        localStorage.setItem(key, JSON.stringify(list));
+        adminLog.innerHTML = `<div>${new Date().toLocaleString()} — Menu request rejected — ${req.messName}</div>` + adminLog.innerHTML;
+        loadMenuRequests();
+        actionsMsg.textContent = 'Request rejected.';
+      }
+
+      function reviewMenuLocal(id, status){
+        const key='fm_menus_v1';
+        const list = JSON.parse(localStorage.getItem(key)||'[]');
+        for(let i=0;i<list.length;i++){
+          if(list[i].id===id || list[i].ts===id){
+            list[i].status = status;
+            list[i].reviewedBy = (sessionStorage.getItem('mm_admin')?JSON.parse(sessionStorage.getItem('mm_admin')).email:'admin');
+            list[i].reviewedAt = new Date().toISOString();
+            localStorage.setItem(key, JSON.stringify(list));
+            adminLog.innerHTML = `<div>${new Date().toLocaleString()} — Menu ${status} — ${list[i].messName}</div>` + adminLog.innerHTML;
+            loadPendingMenus();
+            actionsMsg.textContent = `Menu ${status}.`;
+            return;
+          }
+        }
+      }
+
+      document.getElementById('download-csv').addEventListener('click', function(){
+        const list = JSON.parse(localStorage.getItem('fm_menus_v1')||'[]');
+        if(!list.length) return alert('No menus to export.');
+        const rows = [['id','messName','date','mealType','items','status','reviewedBy','reviewedAt']];
+        list.forEach(r => rows.push([r.id||'', r.messName||'', r.date||'', r.mealType||'', (r.items||'').replace(/\n/g,'\\n'), r.status||'', r.reviewedBy||'', r.reviewedAt||'']));
+        const csv = rows.map(r=>r.map(c=>JSON.stringify(c)).join(',')).join('\n');
+        const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='menus.csv'; a.click(); URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('refresh-pending').addEventListener('click', function(){ loadPendingMenus(); loadMenuRequests(); actionsMsg.textContent='Refreshed.'; });
+
+      // if admin session exists
+      if(sessionStorage.getItem('mm_admin')) showAdminArea();
+    });
+  </script>
+</body>
+</html>

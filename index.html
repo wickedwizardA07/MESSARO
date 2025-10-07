@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Messaro — Find Perfect Mess Every Time</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="site-body">
+  <header class="site-header container" id="site-header">
+    <div class="brand">
+      <div class="logo">M</div>
+      <div>
+        <h1 class="brand-title">Messaro</h1>
+        <div class="brand-slogan">Find Perfect Mess Every Time</div>
+      </div>
+    </div>
+
+    <nav class="nav" id="main-nav" aria-label="Main navigation">
+      <a href="index.html">Home</a>
+      <a href="request-mess.html">Request</a>
+      <a href="owner.html">Owner</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+
+    <button id="nav-toggle" aria-label="Open menu" class="nav-toggle" aria-expanded="false">☰</button>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-left">
+        <div class="kicker">Discover Local Messes</div>
+        <h2>Find a great mess near you</h2>
+        <p class="small">Browse menus, check today's offerings, call the owner or view the location on map. Use filters to find veg/non-veg or both.</p>
+
+        <div class="search-controls" id="search-controls">
+          <div class="filters">
+            <button class="pill active" data-filter="all">All</button>
+            <button class="pill" data-filter="veg">Veg</button>
+            <button class="pill" data-filter="nonveg">Non-Veg</button>
+            <button class="pill" data-filter="both">Both</button>
+          </div>
+          <input id="search-input" class="input search-input" placeholder="Search mess name or menu..." />
+          <select id="sort-select" class="input">
+            <option value="nearest">Sort: Nearest</option>
+            <option value="rating">Sort: Highest rating</option>
+            <option value="alpha">Sort: A → Z</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <div class="card compact">
+          <h3 class="small">Visitors</h3>
+          <div id="visitor-counter"><span id="visitor-count">...</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cards-wrap" aria-labelledby="nearby-title">
+      <h3 id="nearby-title" class="kicker">Nearby Messes</h3>
+      <div id="messes-grid" class="grid"></div>
+    </section>
+
+    <section id="menus-section" style="margin-top:20px;">
+      <h3 class="kicker">Approved Menus</h3>
+      <div id="approved-menus" class="grid"></div>
+    </section>
+
+    <section style="margin-top:28px;">
+      <h3 class="kicker">Frequently Asked Questions</h3>
+      <div class="card">
+        <details open>
+          <summary><strong>What are the mess timings?</strong></summary>
+          <p class="small">Timings vary by mess; check the mess card or contact the owner for exact hours.</p>
+        </details>
+
+        <details>
+          <summary><strong>Do you provide vegetarian and non-vegetarian options?</strong></summary>
+          <p class="small">Many messes provide veg, non-veg, or both. Use the filters to find the right type.</p>
+        </details>
+
+        <details>
+          <summary><strong>Is home delivery available?</strong></summary>
+          <p class="small">Delivery depends on the mess. Use the contact button on the mess card to confirm.</p>
+        </details>
+
+        <details>
+          <summary><strong>How can I contact a mess owner?</strong></summary>
+          <p class="small">Click the Call button on the mess card or view the full address via the map preview.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer container">
+    <div class="small">© Messaro — All rights reserved</div>
+    <div class="small">Built with ♥</div>
+  </footer>
+
+  <template id="mess-card-tpl">
+    <div class="card mess-card">
+      <div class="card-top">
+        <div class="card-title"></div>
+        <div class="card-rating"></div>
+      </div>
+      <div class="card-body">
+        <div class="badges"></div>
+        <div class="menu-preview small"></div>
+        <div class="address small muted"></div>
+      </div>
+      <div class="card-actions">
+        <button class="btn view-map">View on map</button>
+        <button class="btn secondary call-btn">Call</button>
+      </div>
+      <div class="map-placeholder" style="display:none;"></div>
+    </div>
+  </template>
+
+  <script src="script.js"></script>
+</body>
+</html>

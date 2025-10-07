@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Owner — Messaro</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="site-body">
+  <header class="site-header container">
+    <div class="brand">
+      <div class="logo">M</div>
+      <div>
+        <h1 class="brand-title">Messaro</h1>
+        <div class="brand-slogan">Find Perfect Mess Every Time</div>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Main nav">
+      <a href="index.html">Home</a>
+      <a href="request-mess.html">Request</a>
+      <a href="owner.html">Owner</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+    <button id="nav-toggle" class="nav-toggle">☰</button>
+  </header>
+
+  <main class="container" style="padding-top:18px;">
+    <h2 class="kicker">Owner</h2>
+    <div id="owner-area">
+      <!-- Login form (shown when not logged in) -->
+      <div id="owner-login" class="card" style="max-width:520px;">
+        <h3>Owner login</h3>
+        <div class="form-row">
+          <label for="owner-email">Email</label>
+          <input id="owner-email" class="input" placeholder="owner@example.com">
+        </div>
+        <div class="form-row">
+          <label for="owner-secret">Secret / Token</label>
+          <input id="owner-secret" class="input" placeholder="Secret token">
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn" id="owner-login-btn">Login</button>
+          <button class="btn secondary" id="owner-register-btn">Request Owner Account</button>
+          <div id="owner-msg" class="small muted" style="margin-left:auto;"></div>
+        </div>
+      </div>
+
+      <!-- Owner dashboard (hidden until login) -->
+      <div id="owner-dashboard" style="display:none;">
+        <div class="kicker" style="margin-top:12px;">Daily Menu</div>
+        <form id="menu-form" class="card" style="max-width:720px;">
+          <div class="form-row">
+            <label>Date</label>
+            <input type="date" id="menu-date" class="input" value="">
+          </div>
+          <div class="form-row">
+            <label>Meal Type</label>
+            <select id="menu-type" class="input"><option>Lunch</option><option>Dinner</option><option>Breakfast</option></select>
+          </div>
+          <div class="form-row">
+            <label>Menu Items (comma separated)</label>
+            <textarea id="menu-items" class="input" rows="3" placeholder="e.g., Dal, Rice, Roti"></textarea>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <button class="btn" id="menu-submit">Submit Menu</button>
+            <div id="menu-msg" class="small muted" style="margin-left:auto;"></div>
+          </div>
+        </form>
+
+        <div style="margin-top:14px;">
+          <h4>Submitted menus (local / pending)</h4>
+          <div id="owner-menus" class="grid"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer container">
+    <div class="small">Owner • Messaro</div>
+  </footer>
+
+  <script src="script.js"></script>
+  <script>
+    // Owner page behavior
+    document.addEventListener('DOMContentLoaded', function(){
+      const loginBtn = document.getElementById('owner-login-btn');
+      const registerBtn = document.getElementById('owner-register-btn');
+      const ownerMsg = document.getElementById('owner-msg');
+
+      loginBtn.addEventListener('click', async function(){
+        const email = document.getElementById('owner-email').value.trim();
+        const secret = document.getElementById('owner-secret').value.trim();
+        if(!email || !secret){ ownerMsg.textContent = 'Enter credentials.'; return; }
+        ownerMsg.textContent = 'Checking…';
+        if(!SHEETS_ENDPOINT){ ownerMsg.textContent = 'No server endpoint configured; running in demo mode.'; sessionStorage.setItem('mm_session', JSON.stringify({role:'owner',email})); showOwnerDashboard(); return; }
+        const r = await authLogin(email, secret);
+        if(r && r.ok){ sessionStorage.setItem('mm_session', JSON.stringify(r)); showOwnerDashboard(); ownerMsg.textContent = 'Logged in.'; } else { ownerMsg.textContent = 'Login failed.'; }
+      });
+
+      registerBtn.addEventListener('click', function(){
+        alert('Owner account request: Admin will review requests. (This demo stores an owner request locally.)');
+        const email = document.getElementById('owner-email').value.trim();
+        saveRequestLocal({action:'owner-request', email, ts:new Date().toISOString()});
+        ownerMsg.textContent = 'Request saved locally.';
+      });
+
+      function showOwnerDashboard(){
+        document.getElementById('owner-login').style.display='none';
+        document.getElementById('owner-dashboard').style.display='block';
+        // set date default
+        document.getElementById('menu-date').value = new Date().toISOString().slice(0,10);
+        loadOwnerMenus();
+      }
+
+      // menu submit
+      document.getElementById('menu-submit').addEventListener('click', async function(ev){
+        ev.preventDefault();
+        const date = document.getElementById('menu-date').value;
+        const mealType = document.getElementById('menu-type').value;
+        const items = document.getElementById('menu-items').value.trim();
+        if(!items){ document.getElementById('menu-msg').textContent = 'Add menu items.'; return; }
+        const payload = { action:'submitMenu', ownerId: (sessionStorage.getItem('mm_session')?JSON.parse(sessionStorage.getItem('mm_session')).email:'demo'), messName: sessionStorage.getItem('mm_session')?JSON.parse(sessionStorage.getItem('mm_session')).email:'Demo Mess', date, mealType, items, status:'pending', ts:new Date().toISOString() };
+        // save locally
+        const key = 'fm_menus_v1';
+        const list = JSON.parse(localStorage.getItem(key)||'[]'); list.push(payload); localStorage.setItem(key, JSON.stringify(list));
+        document.getElementById('menu-msg').textContent = 'Saved locally.';
+        // try post
+        if(SHEETS_ENDPOINT){
+          const r = await postToGoogleSheet(payload);
+          if(r.ok) document.getElementById('menu-msg').textContent = 'Submitted for approval.';
+          else document.getElementById('menu-msg').textContent = 'Saved locally (server failed).';
+        }
+        document.getElementById('menu-items').value='';
+        loadOwnerMenus();
+      });
+
+      function loadOwnerMenus(){
+        const key = 'fm_menus_v1';
+        const list = JSON.parse(localStorage.getItem(key)||'[]');
+        const container = document.getElementById('owner-menus');
+        container.innerHTML = '';
+        if(!list.length) { container.innerHTML = '<div class="card small">No menus yet.</div>'; return; }
+        list.slice().reverse().forEach(m=>{
+          const c = document.createElement('div'); c.className='card';
+          c.innerHTML = `<strong>${m.messName}</strong><div class="small muted">${m.date} • ${m.mealType}</div><div class="menu-preview small" style="margin-top:8px;">${m.items}</div><div style="margin-top:8px;"><span class="status-badge">${m.status||'pending'}</span></div>`;
+          container.appendChild(c);
+        });
+      }
+
+      // if session exists
+      if(sessionStorage.getItem('mm_session')) showOwnerDashboard();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Request a Mess — Messaro</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="site-body">
+  <header class="site-header container">
+    <div class="brand">
+      <div class="logo">M</div>
+      <div>
+        <h1 class="brand-title">Messaro</h1>
+        <div class="brand-slogan">Find Perfect Mess Every Time</div>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Main nav">
+      <a href="index.html">Home</a>
+      <a href="request-mess.html">Request</a>
+      <a href="owner.html">Owner</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+    <button id="nav-toggle" class="nav-toggle">☰</button>
+  </header>
+
+  <main class="container" style="padding-top:18px;">
+    <h2 class="kicker">Request</h2>
+    <h3>Request a new mess or add a menu</h3>
+    <p class="small">Submit a request to add a mess or to add a daily menu to an existing mess. Admin will verify before the item appears publicly.</p>
+
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      <button id="tab-mess" class="pill active">Request Mess</button>
+      <button id="tab-menu" class="pill">Request Menu</button>
+    </div>
+
+    <!-- REQUEST MESS FORM -->
+    <form id="request-form" class="card" style="margin-top:12px;">
+      <div class="form-row">
+        <label for="req-name">Mess Name</label>
+        <input id="req-name" class="input" placeholder="Mess name" required />
+        <div id="err-name" class="small muted" style="display:none;color:#ff9aa2;"></div>
+      </div>
+
+      <div class="form-row">
+        <label for="req-loc">Location / Address</label>
+        <input id="req-loc" class="input" placeholder="Full address" required />
+        <div class="small muted">Click "Preview on map" to verify location.</div>
+        <div id="map-preview" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="form-row">
+        <label for="req-phone">Contact Phone (optional)</label>
+        <input id="req-phone" class="input" placeholder="Phone number" />
+      </div>
+
+      <div class="form-row">
+        <label for="req-type">Cuisine</label>
+        <select id="req-type" class="input">
+          <option value="both">Both</option>
+          <option value="veg">Veg</option>
+          <option value="nonveg">Non-Veg</option>
+        </select>
+      </div>
+
+      <div style="display:flex;gap:10px;align-items:center;margin-top:12px;">
+        <button class="btn" id="req-submit" type="button">Request Now</button>
+        <button class="btn secondary" id="req-preview-btn" type="button">Preview on map</button>
+        <div id="req-feedback" class="small muted" style="margin-left:auto;"></div>
+      </div>
+    </form>
+
+    <!-- REQUEST MENU FORM -->
+    <form id="menu-request-form" class="card" style="margin-top:12px;display:none;">
+      <div class="form-row">
+        <label for="menu-mess-name">Mess Name (existing)</label>
+        <input id="menu-mess-name" class="input" placeholder="Mess name (select or type)" />
+      </div>
+
+      <div class="form-row">
+        <label for="menu-date">Menu Date</label>
+        <input id="menu-date" class="input" type="date" />
+      </div>
+
+      <div class="form-row">
+        <label for="menu-type">Meal Type</label>
+        <select id="menu-type" class="input"><option>Lunch</option><option>Dinner</option><option>Breakfast</option></select>
+      </div>
+
+      <div class="form-row">
+        <label for="menu-items">Menu Items (comma separated)</label>
+        <textarea id="menu-items" class="input" rows="3" placeholder="e.g., Dal, Rice, Roti"></textarea>
+      </div>
+
+      <div class="form-row">
+        <label for="menu-full">Full Thali Price (optional)</label>
+        <input id="menu-full" class="input" placeholder="e.g., 100" />
+      </div>
+
+      <div style="display:flex;gap:10px;align-items:center;margin-top:12px;">
+        <button class="btn" id="menu-req-submit" type="button">Submit Menu Request</button>
+        <button class="btn secondary" id="menu-preview-btn" type="button">Preview on map</button>
+        <div id="menu-req-feedback" class="small muted" style="margin-left:auto;"></div>
+      </div>
+
+      <div id="menu-map-preview" style="margin-top:10px;"></div>
+    </form>
+  </main>
+
+  <footer class="site-footer container">
+    <div class="small">Request form • Messaro</div>
+  </footer>
+
+  <script src="script.js"></script>
+  <script>
+    // TAB SWITCHING
+    const tabMess = document.getElementById('tab-mess');
+    const tabMenu = document.getElementById('tab-menu');
+    const reqForm = document.getElementById('request-form');
+    const menuForm = document.getElementById('menu-request-form');
+
+    tabMess.addEventListener('click', ()=> {
+      tabMess.classList.add('active'); tabMenu.classList.remove('active');
+      reqForm.style.display = 'block'; menuForm.style.display = 'none';
+    });
+    tabMenu.addEventListener('click', ()=> {
+      tabMenu.classList.add('active'); tabMess.classList.remove('active');
+      reqForm.style.display = 'none'; menuForm.style.display = 'block';
+    });
+
+    // REQUEST MESS LOGIC (unchanged except minor naming)
+    document.getElementById('req-preview-btn').addEventListener('click', function(){
+      const loc = document.getElementById('req-loc').value.trim();
+      if(!loc){ alert('Please enter an address to preview.'); return; }
+      const q = encodeURIComponent(loc);
+      const container = document.getElementById('map-preview');
+      container.innerHTML = `<iframe src="https://www.google.com/maps?q=${q}&output=embed" loading="lazy" style="width:100%;height:230px;border:0;border-radius:8px;"></iframe>`;
+    });
+
+    document.getElementById('req-submit').addEventListener('click', async function(){
+      const name = document.getElementById('req-name').value.trim();
+      const loc = document.getElementById('req-loc').value.trim();
+      const phone = document.getElementById('req-phone').value.trim();
+      const type = document.getElementById('req-type').value;
+      const fb = document.getElementById('req-feedback');
+      fb.textContent = '';
+      if(!name || !loc){ fb.textContent = 'Please fill required fields.'; return; }
+      const payload = { action:'requestMess', name, loc, phone, type, ts:new Date().toISOString() };
+      // save locally
+      const key = 'fm_requests_v1';
+      const list = (()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch(e){return []}})();
+      list.push(payload);
+      localStorage.setItem(key, JSON.stringify(list));
+      fb.textContent = 'Saved locally ✔';
+      // try post
+      if(SHEETS_ENDPOINT){
+        fb.textContent = 'Posting to server…';
+        const r = await postToGoogleSheet(payload);
+        if(r.ok) fb.textContent = 'Submitted for review ✔';
+        else fb.textContent = 'Saved locally (server failed)';
+      }
+      document.getElementById('req-name').value=''; document.getElementById('req-loc').value=''; document.getElementById('req-phone').value='';
+    });
+
+    // REQUEST MENU LOGIC (new)
+    document.getElementById('menu-preview-btn').addEventListener('click', function(){
+      const name = document.getElementById('menu-mess-name').value.trim();
+      if(!name){ alert('Enter mess name (address optional) for map preview.'); return; }
+      const q = encodeURIComponent(name);
+      const container = document.getElementById('menu-map-preview');
+      container.innerHTML = `<iframe src="https://www.google.com/maps?q=${q}&output=embed" loading="lazy" style="width:100%;height:230px;border:0;border-radius:8px;"></iframe>`;
+    });
+
+    document.getElementById('menu-req-submit').addEventListener('click', async function(){
+      const messName = document.getElementById('menu-mess-name').value.trim();
+      const date = document.getElementById('menu-date').value;
+      const mealType = document.getElementById('menu-type').value;
+      const items = document.getElementById('menu-items').value.trim();
+      const full = document.getElementById('menu-full').value.trim();
+      const fb = document.getElementById('menu-req-feedback');
+      fb.textContent = '';
+      if(!messName || !items){ fb.textContent = 'Please provide mess name and menu items.'; return; }
+      const payload = { action:'requestMenu', messName, date, mealType, items, fullPrice:full, ts:new Date().toISOString() };
+      // save locally under menu requests
+      const key = 'fm_menu_requests_v1';
+      const list = (()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch(e){return []}})();
+      list.push(payload);
+      localStorage.setItem(key, JSON.stringify(list));
+      fb.textContent = 'Saved locally ✔';
+      if(SHEETS_ENDPOINT){
+        fb.textContent = 'Posting to server…';
+        const r = await postToGoogleSheet(payload);
+        if(r.ok) fb.textContent = 'Submitted for admin review ✔'; else fb.textContent = 'Saved locally (server failed)';
+      }
+      // reset
+      document.getElementById('menu-mess-name').value=''; document.getElementById('menu-date').value=''; document.getElementById('menu-items').value=''; document.getElementById('menu-full').value='';
+    });
+  </script>
+</body>
+</html>
